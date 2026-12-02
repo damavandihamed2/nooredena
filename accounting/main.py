@@ -10,9 +10,9 @@ warnings.filterwarnings("ignore")
 db_conn = make_connection()
 
 
-opening_date = "1404/10/30"
-start_date = "1404/11/01"
-end_date = "1404/11/30"
+opening_date = "1405/04/31"
+start_date = "1405/05/01"
+end_date = "1405/05/31"
 
 
 opening_df = get_opening_positions(
