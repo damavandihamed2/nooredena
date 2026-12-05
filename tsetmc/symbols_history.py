@@ -34,4 +34,4 @@ for s in tqdm(range(len(symbols))):
     sleep(random.randint(1000, 3001) / 1000)
 
 if len(history) > 0:
-    insert_to_database(dataframe=history, database_table="[nooredenadb].[tsetmc].[symbols_history]", loading=False)
+    insert_to_database(dataframe=history, database_table="[nooredenadb].[tsetmc].[symbols_history]", process_bar=False)

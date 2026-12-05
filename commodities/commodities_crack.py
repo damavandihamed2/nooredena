@@ -752,7 +752,7 @@ for k in tqdm(range(len(ll))):
     cursor = db_conn.cursor()
     cursor.execute(f"DELETE FROM [nooredenadb].[commodity].[commodities_history] WHERE name='{nn}'")
     cursor.close()
-    insert_to_database(dataframe=temp_df, database_table="[nooredenadb].[commodity].[commodities_history]", loading=False)
+    insert_to_database(dataframe=temp_df, database_table="[nooredenadb].[commodity].[commodities_history]", process_bar=False)
 
 ####################################################################################################
 

@@ -36,7 +36,7 @@ def insert_to_database(
         dataframe: DataFrame,
         database_table: str,
         db_connection: Optional[pyodbc.Connection] = None,
-        loading: bool = True,
+        process_bar: bool = True,
         batch_size: int = 1000,
         fast: bool = True
 ) -> None:
@@ -59,7 +59,7 @@ def insert_to_database(
         for row in dataframe.itertuples(index=False, name=None)
     ]
 
-    iterator = tqdm(range(0, len(data), batch_size)) if loading else range(0, len(data), batch_size)
+    iterator = tqdm(range(0, len(data), batch_size)) if process_bar else range(0, len(data), batch_size)
     for i in iterator:
         batch = data[i:i + batch_size]
         cursor.executemany(sql, batch)

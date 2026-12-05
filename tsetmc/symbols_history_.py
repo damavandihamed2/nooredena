@@ -33,5 +33,5 @@ for s in tqdm(range(len(symbols))):
     df = pd.DataFrame(response.json()["closingPriceDaily"])
     df.rename(col_mapper, axis=1, inplace=True)
     df.drop(columns=["change_price", "last", "id", "last_time", "iclose", "yclose"], inplace=True)
-    insert_to_database(dataframe=df, database_table="[nooredenadb].[tsetmc].[symbols_history]", loading=False)
+    insert_to_database(dataframe=df, database_table="[nooredenadb].[tsetmc].[symbols_history]", process_bar=False)
     sleep(random.randint(1000, 3001) / 1000)

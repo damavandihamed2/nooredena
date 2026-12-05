@@ -268,7 +268,7 @@ for p in tqdm(range(9201, 26401 + 1)):
         letters_list.extend(reports_["letters"])
         if len(letters_list) >= 1000:
             letters_df = cleaning_reports(reports_list=letters_list)
-            insert_to_database(dataframe=letters_df, database_table="[nooredenadb].[codal].[all_reports]", loading=False)
+            insert_to_database(dataframe=letters_df, database_table="[nooredenadb].[codal].[all_reports]", process_bar=False)
             letters_list = []
         else:
             pass

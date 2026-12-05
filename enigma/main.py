@@ -34,5 +34,5 @@ for i in tqdm(range(len(symbols))):
          "volume": d.get("volume"), "value": d.get("value"),
          "sharePercent": d.get("percent"), "symbolId": symbol_id} for d in data]
     l_df = pd.DataFrame(l)
-    insert_to_database(l_df, "[nooredenadb].[enigma].[shareholders]", loading=False)
+    insert_to_database(l_df, "[nooredenadb].[enigma].[shareholders]", process_bar=False)
 

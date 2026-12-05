@@ -136,5 +136,5 @@ symbols.drop(columns="query", inplace=True)
 #########################################################
 
 symbols_server = pd.read_sql("SELECT * FROM [nooredenadb].[tsetmc].[symbols]", db_conn)
-insert_to_database(dataframe=symbols, database_table="[nooredenadb].[tsetmc].[symbols]", loading=False)
+insert_to_database(dataframe=symbols, database_table="[nooredenadb].[tsetmc].[symbols]", process_bar=False)
 
