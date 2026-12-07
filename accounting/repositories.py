@@ -10,6 +10,11 @@ QUERIES_DIR = Path(__file__).parent / "queries"
 TRADES_QUERY = (QUERIES_DIR / "trades.sql").read_text(encoding="utf-8")
 OPENING_POSITIONS_QUERY = (QUERIES_DIR / "opening_positions.sql").read_text(encoding="utf-8")
 
+TRADES_OPTION_QUERY = (QUERIES_DIR / "trades_option.sql").read_text(encoding="utf-8")
+OPENING_POSITIONS_OPTION_QUERY = (QUERIES_DIR / "opening_positions_option.sql").read_text(encoding="utf-8")
+OPTION_SETTLEMENT_QUERY = (QUERIES_DIR / "option_settlement.sql").read_text(encoding="utf-8")
+
+
 def get_trades(
     start_date: str,
     end_date: str,
@@ -35,3 +40,46 @@ def get_opening_positions(
     )
 
     return df
+
+
+def get_trades_option(
+    start_date: str,
+    end_date: str,
+    db_connection,
+) -> pd.DataFrame:
+
+    return pd.read_sql(
+        sql=TRADES_OPTION_QUERY,
+        con=db_connection,
+        params=(start_date, end_date),
+    )
+
+
+def get_opening_positions_option(
+    opening_date: str,
+    db_connection,
+) -> pd.DataFrame:
+
+    df = pd.read_sql(
+        sql=OPENING_POSITIONS_OPTION_QUERY,
+        con=db_connection,
+        params=(opening_date,),
+    )
+
+    return df
+
+
+def get_option_settlement(
+    start_date: str,
+    end_date: str,
+    db_connection,
+) -> pd.DataFrame:
+
+    df = pd.read_sql(
+        sql=OPTION_SETTLEMENT_QUERY,
+        con=db_connection,
+        params=(start_date, end_date),
+    )
+
+    return df
+

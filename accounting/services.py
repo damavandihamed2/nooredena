@@ -1,7 +1,10 @@
 import pandas as pd
 from math import ceil
-from decimal import ROUND_CEILING
 
+
+
+BUY_TYPES = {"BUY", "EXERCISE_BUY"}
+SELL_TYPES = {"SELL", "EXERCISE_SELL"}
 
 
 def prepare_cardex(
