@@ -76,3 +76,24 @@ crsr.close()
 insert_to_database(dataframe=capital_changes_df, database_table="[nooredenadb].[rahavard].[capital_changes]")
 
 ########################################################################################################################
+
+"""
+INSERT INTO accounting.corporate_actions (
+    asset_id,
+    [date]
+)
+SELECT DISTINCT
+    cc.asset_id,
+    TRY_CONVERT(DATE, LEFT(cc.[date], 10), 23)
+FROM rahavard.capital_changes AS cc
+WHERE cc.asset_id IS NOT NULL
+    AND TRY_CONVERT(DATE, LEFT(cc.[date], 10), 23) IS NOT NULL
+    AND NOT EXISTS (
+        SELECT 1
+        FROM accounting.corporate_actions AS ca
+        WHERE ca.asset_id = cc.asset_id
+            AND ca.[date] = TRY_CONVERT(
+                DATE, LEFT(cc.[date], 10), 23
+            )
+    );
+"""
