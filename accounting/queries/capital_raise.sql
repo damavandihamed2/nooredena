@@ -1,6 +1,7 @@
 SELECT
     TRANSLATE(s.symbol, N'یک', N'يك') AS symbol,
     dd.Jalali_1 AS [date],
+    ca.id AS corporate_action_id,
     ud.Jalali_1 AS underwriting_end_date,
     rd.Jalali_1 AS registration_date,
     cc.previous_capital,
@@ -16,6 +17,11 @@ LEFT JOIN nooredenadb.extra.dim_date AS ud
     ON ud.Miladi = TRY_CONVERT(DATE, LEFT(cc.underwriting_end_date, 10), 23)
 LEFT JOIN nooredenadb.extra.dim_date AS rd
     ON rd.Miladi = TRY_CONVERT(DATE, LEFT(cc.registration_date, 10), 23)
+INNER JOIN accounting.corporate_actions AS ca
+    ON ca.asset_id = cc.asset_id
+    AND ca.[date] = TRY_CONVERT(
+        DATE, LEFT(cc.[date], 10), 23
+    )
 WHERE
     cc.new_capital <> cc.previous_capital AND cc.premium = 0
 ORDER BY cc.[date];
