@@ -22,9 +22,9 @@ for i in tqdm(range(len(rahavard_symbols))):
     asset_id = rahavard_symbols["asset_id"].iloc[i]
     if rahavard_symbols["type"].iloc[i] == "stock":
         asset = Asset(asset_id=asset_id, agent=agent)
-        sleep(random.randint(50, 151) / 100)
+        # sleep(random.randint(50, 151) / 100)
         asset.get_dps()
-        sleep(random.randint(50, 151) / 100)
+        # sleep(random.randint(50, 151) / 100)
         asset.get_capital()
         if asset.dps is not None:
             dps_temp = asset.dps
@@ -44,7 +44,7 @@ for i in tqdm(range(len(rahavard_symbols))):
             dps_fund_df = pd.concat([dps_fund_df, dps_temp], axis=0, ignore_index=True)
     else:
         pass
-    sleep(random.randint(50, 151) / 100)
+    # sleep(random.randint(50, 151) / 100)
 
 ########################################################################################################################
 

@@ -17,7 +17,7 @@ class ExtraAuthTokens(Base):
 
 class ExtraAvalhamiNav(Base):
     __tablename__ = "avalhami_nav"
-    __table_args__ = {"schema": "extra"}
+    __table_args__ = {"schema": "funds"}
 
     JalaliDate: Optional[str] = Column(String(50), nullable=False, primary_key=True)
     Time: Optional[str] = Column(String(50), nullable=True)
@@ -33,7 +33,7 @@ class ExtraAvalhamiNav(Base):
 
 class ExtraAvalhamiTrades(Base):
     __tablename__ = "avalhami_trades"
-    __table_args__ = {"schema": "extra"}
+    __table_args__ = {"schema": "funds"}
 
     date: Optional[str] = Column(String(50), nullable=False, primary_key=True)
     value: Optional[int] = Column(BigInteger, nullable=True)

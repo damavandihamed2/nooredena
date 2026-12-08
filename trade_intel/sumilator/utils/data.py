@@ -63,9 +63,9 @@ def get_cashflow(start_date: str, db_connection: Connection, include_avalhami_re
 
     if include_avalhami_redemption:
         query_avalhami_raw = ("SELECT [jalaliDate] date, [sellNAVPerShare] final_price, ISNULL(TEMP.funds_unit, 0) amount, "
-                              "ISNULL(TEMP.cost, 0) total_cost FROM [nooredenadb].[extra].[avalhami_nav] LEFT JOIN (SELECT date,"
+                              "ISNULL(TEMP.cost, 0) total_cost FROM [nooredenadb].[funds].[avalhami_nav] LEFT JOIN (SELECT date,"
                               " SUM((CASE WHEN type=1 THEN funds_unit ELSE funds_unit * -1 END)) funds_unit, SUM((CASE WHEN "
-                              "type=1 THEN value ELSE cost * -1 END)) AS cost FROM [nooredenadb].[extra].[avalhami_trades] "
+                              "type=1 THEN value ELSE cost * -1 END)) AS cost FROM [nooredenadb].[funds].[avalhami_trades] "
                               "GROUP BY date) AS TEMP ON avalhami_nav.jalaliDate=TEMP.date")
         avalhami_df = pd.read_sql(query_avalhami_raw, db_connection)
         avalhami_df = avalhami_df[(avalhami_df["date"] > start_date) & (avalhami_df["amount"] < 0)]
