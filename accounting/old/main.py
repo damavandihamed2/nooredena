@@ -1,8 +1,8 @@
 import warnings
 
 from utils.database import make_connection
-from accounting.services import prepare_cardex, calculate_cardex
-from accounting.repositories import get_trades, get_opening_positions
+from accounting.old.services import prepare_cardex, calculate_cardex
+from accounting.old.repositories import get_trades, get_opening_positions
 
 
 
@@ -10,9 +10,9 @@ warnings.filterwarnings("ignore")
 db_conn = make_connection()
 
 
-opening_date = "1404/10/30"
-start_date = "1404/11/01"
-end_date = "1404/11/30"
+opening_date = "1405/07/30"
+start_date = "1405/08/01"
+end_date = "1405/08/30"
 
 
 opening_df = get_opening_positions(

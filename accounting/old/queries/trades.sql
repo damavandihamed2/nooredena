@@ -117,7 +117,9 @@ WITH CombinedTrades AS (
 	    END
 	)) AS p2(pos)
 	CROSS APPLY (VALUES (CHARINDEX('-', REVERSE(c.txt)))) AS p3(pos)
-	WHERE dd.Miladi BETWEEN @StartDate AND @EndDate
+	WHERE
+        dd.Miladi BETWEEN @StartDate AND @EndDate
+        AND comments NOT LIKE '%کارمزد%'
 ),
 AggregatedTrades AS (
     SELECT
