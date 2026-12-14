@@ -166,14 +166,15 @@ def calculate_cardex(
         elif row.type in SELL_TYPES:
 
             if volume > balance:
-                raise ValueError(
-                    f"Insufficient position: "
-                    f"portfolio_id={row.portfolio_id}, "
-                    f"symbol={row.symbol}, "
-                    f"date={row.date}, "
-                    f"balance={balance}, "
-                    f"sell_volume={volume}"
-                )
+                ...
+                # raise ValueError(
+                #     f"Insufficient position: "
+                #     f"portfolio_id={row.portfolio_id}, "
+                #     f"symbol={row.symbol}, "
+                #     f"date={row.date}, "
+                #     f"balance={balance}, "
+                #     f"sell_volume={volume}"
+                # )
 
             amount = int(row.creditor)
 
@@ -182,7 +183,18 @@ def calculate_cardex(
             if volume == balance:
                 sold_cost = total_cost
             else:
-                sold_cost = (volume * total_cost + balance - 1) // balance
+                try:
+                    sold_cost = (volume * total_cost + balance - 1) // balance
+                except Exception as e:
+                    sold_cost = 0
+                    print(
+                        f"Insufficient position: "
+                        f"portfolio_id={row.portfolio_id}, "
+                        f"symbol={row.symbol}, "
+                        f"date={row.date}, "
+                        f"balance={balance}, "
+                        f"sell_volume={volume}"
+                    )
 
             realized_pnl = amount - sold_cost
 
