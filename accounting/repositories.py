@@ -16,6 +16,16 @@ OPTION_SETTLEMENT_QUERY = (QUERIES_DIR / "option_settlement.sql").read_text(enco
 
 CAPITAL_RAISE_QUERY = (QUERIES_DIR / "capital_raise.sql").read_text(encoding="utf-8")
 
+INSTRUMENTS_QUERY = (QUERIES_DIR / "instruments.sql").read_text(encoding="utf-8")
+
+
+def get_instruments(db_connection) -> pd.DataFrame:
+
+    return pd.read_sql(
+        sql=INSTRUMENTS_QUERY,
+        con=db_connection,
+    )
+
 
 def get_trades(
     start_date: str,
@@ -86,7 +96,7 @@ def get_option_settlement(
     return df
 
 
-def get_capital_raise(
+def get_capital_raises(
     db_connection,
 ) -> pd.DataFrame:
 
