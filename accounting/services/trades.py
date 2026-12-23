@@ -88,6 +88,22 @@ def prepare_trades(
         "asset_type",
     ]
 
+    trades["broker_id"] = pd.array(
+        [
+            int(value) if isinstance(value, str) else value
+            for value in trades["broker_id"]
+        ],
+        dtype="Int64",
+    )
+
+    trades["portfolio_id"] = pd.array(
+        [
+            int(value) if isinstance(value, str) else value
+            for value in trades["portfolio_id"]
+        ],
+        dtype="Int64",
+    )
+
     trades = trades.merge(
         instruments_df[instrument_columns],
         on="symbol",
@@ -122,6 +138,8 @@ def prepare_trades(
         trades_df=trades,
         capital_raise_df=capital_raise_df,
     )
+
+    trades = trades[~((trades["symbol"] == "امتياز") & (trades["date"] == "1405/03/10"))]
 
     columns = [
         "date",

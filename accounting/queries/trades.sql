@@ -71,16 +71,24 @@ WITH CombinedTrades AS (
     -- Trades Rayan
 	SELECT
 	    dd.Jalali_1 AS [date],
-	    CASE
-	        WHEN tr.bourseAccount LIKE N'ذ%'
-	         AND NOT EXISTS (
-	             SELECT 1
-	             FROM nooredenadb.tsetmc.symbols AS s
-	             WHERE s.symbol = tr.bourseAccount
-	         )
-	        THEN SUBSTRING(tr.bourseAccount, 2, 2147483647)
-	        ELSE tr.bourseAccount
-	    END AS [symbol],
+        CONCAT(
+            CASE
+                WHEN tr.bourseAccount LIKE N'ذ%'
+                 AND NOT EXISTS (
+                     SELECT 1
+                     FROM nooredenadb.tsetmc.symbols AS s
+                     WHERE s.symbol = tr.bourseAccount
+                 )
+                THEN SUBSTRING(tr.bourseAccount, 2, 2147483647)
+                ELSE tr.bourseAccount
+            END,
+            CASE
+                WHEN tr.comments LIKE N'%تقدم%'
+                 AND tr.bourseAccount NOT LIKE N'%ح'
+                THEN N'ح'
+                ELSE N''
+            END
+        ) AS [symbol],
 	    CASE
 	        WHEN p2.pos > 0
 	         AND p3.pos > 0

@@ -1,8 +1,12 @@
 from dataclasses import dataclass
 
 
+SUBSCRIPTION_PRICE = 1_000
+
+
 @dataclass(frozen=True, slots=True)
 class CapitalAllocation:
+
     stock_volume: int
     stock_cost: int
 
@@ -12,69 +16,84 @@ class CapitalAllocation:
     rights_volume: int
     rights_cost: int
 
+    rights_cost_clamped: bool
+
 
 def calculate_capital_allocation(
     volume: int,
     total_cost: int,
     previous_capital: int,
-    contribution: int,
     reserve: int,
-    nominal_value: int = 1000,
+    contribution: int,
 ) -> CapitalAllocation:
 
     volume = int(volume)
     total_cost = int(total_cost)
+
     previous_capital = int(previous_capital)
-    contribution = int(contribution)
     reserve = int(reserve)
-    nominal_value = int(nominal_value)
+    contribution = int(contribution)
 
     if volume <= 0:
-        raise ValueError("Position volume must be positive")
+        raise ValueError("Invalid stock volume")
+
+    if total_cost < 0:
+        raise ValueError("Invalid stock cost")
 
     if previous_capital <= 0:
-        raise ValueError("Previous capital must be positive")
+        raise ValueError("Invalid previous capital")
 
-    if min(total_cost, contribution, reserve) < 0:
-        raise ValueError("Negative input values are not allowed")
+    if reserve < 0 or contribution < 0:
+        raise ValueError("Invalid capital increase")
 
-    if nominal_value <= 0:
-        raise ValueError("Nominal value must be positive")
+    bonus_volume = (
+        volume * reserve
+    ) // previous_capital
 
-    # Allocate quantities using floor rounding
-    bonus_volume = volume * reserve // previous_capital
+    rights_volume = (
+        volume * contribution
+    ) // previous_capital
 
-    rights_volume = volume * contribution // previous_capital
+    subscription_amount = (
+        rights_volume * SUBSCRIPTION_PRICE
+    )
 
-    total_volume = volume + bonus_volume + rights_volume
+    numerator = total_cost + subscription_amount
 
-    adjusted_cost = total_cost + rights_volume * nominal_value
+    denominator = (
+        volume + bonus_volume + rights_volume
+    )
 
-    # Negative theoretical rights cost
-    if adjusted_cost < nominal_value * total_volume:
+    rights_cost_clamped = (
+        rights_volume > 0
+        and numerator
+        < SUBSCRIPTION_PRICE * denominator
+    )
+
+    if rights_cost_clamped:
+
+        numerator = total_cost
+        denominator = volume + bonus_volume
 
         rights_cost = 0
 
-        bonus_cost = (
-            bonus_volume * total_cost
-            // (volume + bonus_volume)
-        )
-
     else:
-
-        bonus_cost = (
-            bonus_volume * adjusted_cost
-            // total_volume
-        )
 
         rights_cost = (
             rights_volume
-            * (adjusted_cost - nominal_value * total_volume)
-            // total_volume
-        )
+            * (
+                numerator
+                - SUBSCRIPTION_PRICE * denominator
+            )
+        ) // denominator
 
-    # Allocate rounding residual to ordinary shares
-    stock_cost = total_cost - bonus_cost - rights_cost
+    bonus_cost = (
+        bonus_volume * numerator
+    ) // denominator
+
+    stock_cost = (
+        total_cost - bonus_cost - rights_cost
+    )
 
     return CapitalAllocation(
         stock_volume=volume,
@@ -83,27 +102,5 @@ def calculate_capital_allocation(
         bonus_cost=bonus_cost,
         rights_volume=rights_volume,
         rights_cost=rights_cost,
+        rights_cost_clamped=rights_cost_clamped,
     )
-
-
-
-result = calculate_capital_allocation(
-    volume=100_000,
-    total_cost=500_000_000,
-    previous_capital=100_000_000,
-    contribution=50_000_000,
-    reserve=50_000_000,
-)
-print(result)
-assert result.stock_cost + result.bonus_cost + result.rights_cost == 500_000_000
-
-
-result2 = calculate_capital_allocation(
-    volume=100_000,
-    total_cost=80_000_000,
-    previous_capital=100_000_000,
-    contribution=50_000_000,
-    reserve=50_000_000,
-)
-print(result2)
-assert result2.stock_cost + result2.bonus_cost + result2.rights_cost == 80_000_000

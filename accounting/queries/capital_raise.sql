@@ -23,4 +23,5 @@ LEFT JOIN nooredenadb.extra.dim_date AS rd
     ON rd.Miladi = TRY_CONVERT(DATE, LEFT(cc.registration_date, 10), 23)
 WHERE cc.new_capital > cc.previous_capital
     AND cc.premium = 0
+    AND cc.date > '2025-01-01T00:00:00+03:30'
 ORDER BY cc.[date];
