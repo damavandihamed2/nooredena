@@ -90,6 +90,7 @@ SELECT
     b.broker_name AS broker,
 
     s.flow AS market_id,
+    m.code AS market,
 
     CAST(7 AS SMALLINT) AS asset_type_id,
     'OPTION' AS asset_type,
@@ -130,6 +131,9 @@ LEFT JOIN nooredenadb.accounting.option_base_symbol AS obs
 LEFT JOIN RankedSymbols AS s
     ON s.symbol = obs.base_symbol
     AND s.rn = 1
+
+LEFT JOIN nooredenadb.accounting.markets AS m
+    ON m.id = s.flow
 
 LEFT JOIN nooredenadb.accounting.option_type AS ot
     ON ot.id = agt.option_type_id

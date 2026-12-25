@@ -4,6 +4,7 @@ from enum import StrEnum
 import pandas as pd
 
 from accounting.services.cardex import CardexEngine
+from accounting.services.option_trades import prepare_option_trades, process_option_trade_group
 
 
 class ProcessingEventType(StrEnum):
@@ -11,6 +12,7 @@ class ProcessingEventType(StrEnum):
     BUY = "BUY"
     SELL = "SELL"
     TRANSFER = "TRANSFER"
+    OPTION_TRADES = "OPTION_TRADES"
 
     EXERCISE_BUY = "EXERCISE_BUY"
     EXERCISE_SELL = "EXERCISE_SELL"
@@ -22,6 +24,7 @@ class ProcessingEventType(StrEnum):
 
 EVENT_PRIORITY = {
     ProcessingEventType.CAPITAL_REGISTRATION: 10,
+    ProcessingEventType.OPTION_TRADES: 15,
     ProcessingEventType.BUY: 20,
     ProcessingEventType.EXERCISE_BUY: 30,
     ProcessingEventType.TRANSFER: 35,
@@ -49,6 +52,7 @@ def build_events(
     opening_date: str,
     end_date: str,
     transfers_df: pd.DataFrame | None = None,
+    option_trades_df: pd.DataFrame | None = None,
 ) -> list[ProcessingEvent]:
     required_trade_columns = {
         "date",
@@ -128,6 +132,16 @@ def build_events(
             event_type=event_type,
             payload=row,
         )
+
+    if option_trades_df is not None:
+        option_trades = prepare_option_trades(option_trades_df)
+        for (date, _, _), group in option_trades.groupby(
+            ["date", "portfolio_id", "symbol"], sort=True
+        ):
+            if group["contract_size"].nunique() != 1 or group["market"].nunique() != 1 or group["base_symbol"].nunique() != 1:
+                raise ValueError("Conflicting same-day option metadata")
+            add_event(date=date, event_type=ProcessingEventType.OPTION_TRADES,
+                      payload={"rows": group.to_dict("records")})
 
     # Transfers: one processing event, two ledger entries.
     if transfers_df is not None:
@@ -322,6 +336,9 @@ def process_events(
                 engine.process_trade(
                     row=event.payload,
                 )
+
+            elif event.event_type == ProcessingEventType.OPTION_TRADES:
+                process_option_trade_group(engine, event.payload["rows"])
 
             elif event.event_type == ProcessingEventType.TRANSFER:
 

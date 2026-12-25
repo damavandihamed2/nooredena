@@ -177,6 +177,10 @@ class CardexEngine:
             )
 
 
+    def process_option_trade(self, row: dict) -> None:
+        from accounting.services.option_trades import process_option_trade
+        process_option_trade(self, row)
+
     def process_trade(self, row: dict) -> None:
 
         if row["asset_type"] == "OPTION":
@@ -416,6 +420,8 @@ class CardexEngine:
             "corporate_action_id",
             "source_corporate_action_id",
             "source_transfer_id",
+            "underlying_volume",
+            "option_type_id",
             "broker_id",
         }
 
