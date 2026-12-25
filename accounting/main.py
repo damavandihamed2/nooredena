@@ -2,6 +2,7 @@ from utils.database import make_connection
 
 from accounting.repositories import (
     get_trades,
+    get_option_trades,
     get_opening_positions,
     get_option_settlement,
     get_instruments,
@@ -48,6 +49,12 @@ try:
     )
 
     brokers_df = get_trades(
+        start_date=start_date,
+        end_date=end_date,
+        db_connection=db_conn,
+    )
+
+    option_trades_df = get_option_trades(
         start_date=start_date,
         end_date=end_date,
         db_connection=db_conn,
@@ -183,3 +190,34 @@ assert (
 
 cardex_df.to_excel("cardex_1405-08-30.xlsx", index=False)
 closing_df.to_excel("portfolio_1405-08-30.xlsx", index=False)
+
+
+
+
+
+
+from utils.database import make_connection
+from accounting.repositories import get_opening_positions
+from accounting.services.cardex import CardexEngine
+
+db_conn = make_connection()
+
+try:
+    opening_df = get_opening_positions(
+        opening_date="1404/10/30",
+        db_connection=db_conn,
+    )
+finally:
+    db_conn.close()
+
+engine = CardexEngine()
+
+engine.load_opening_positions(
+    opening_df=opening_df,
+)
+
+cardex_df = engine.get_cardex()
+
+closing_df = engine.get_closing_positions(
+    end_date="1404/10/30",
+)

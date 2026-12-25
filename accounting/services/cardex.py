@@ -68,7 +68,7 @@ class CardexEngine:
 
         key = self.get_position_key(row)
 
-        position = self.get_position(row)
+        position = self.positions.get(key, Position())
 
         volume_change = int(volume_change)
         cost_change = int(cost_change)
@@ -82,9 +82,14 @@ class CardexEngine:
                 f"key={key}, date={row['date']}"
             )
 
-        if new_cost < 0:
+        side = int(row["side"])
+        is_option = row["asset_type"] == "OPTION"
+        if side not in (1, 2) or (side == 2 and not is_option):
+            raise ValueError(f"Unsupported position side: key={key}")
+
+        if (side == 1 and new_cost < 0) or (side == 2 and new_cost > 0):
             raise ValueError(
-                f"Negative position cost: "
+                f"Invalid position cost sign: "
                 f"key={key}, date={row['date']}"
             )
 
@@ -96,6 +101,7 @@ class CardexEngine:
 
         position.volume = new_volume
         position.total_cost = new_cost
+        self.positions[key] = position
 
         metadata_columns = [
             "portfolio_id",
@@ -147,6 +153,9 @@ class CardexEngine:
             volume = int(row["volume"])
             total_cost = int(row["total_cost"])
 
+            if row["asset_type"] == "OPTION" and int(row["contract_size"]) <= 0:
+                raise ValueError(f"Invalid option contract size: {key}")
+
             if volume <= 0:
                 raise ValueError(
                     f"Invalid opening volume: {key}"
@@ -169,6 +178,9 @@ class CardexEngine:
 
 
     def process_trade(self, row: dict) -> None:
+
+        if row["asset_type"] == "OPTION":
+            raise NotImplementedError("Option trade processing is not implemented yet")
 
         event_type = row["type"]
         volume = int(row["volume"])

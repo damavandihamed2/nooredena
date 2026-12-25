@@ -18,7 +18,7 @@ LEFT JOIN nooredenadb.accounting.portfolios AS p
 LEFT JOIN nooredenadb.brokers.brokers AS b
     ON b.broker_id = t.broker_id
 WHERE t.[date] BETWEEN ? AND ?
-    AND LEFT(t.symbol, 1) NOT IN (N'ض', N'ط')
+    AND NOT (LEFT(t.symbol, 1) IN (N'ض', N'ط') AND t.symbol <> N'طلا')
 GROUP BY
     t.[date], t.portfolio_id, p.name, t.broker_id,
     b.broker_name, t.symbol, t.[type]

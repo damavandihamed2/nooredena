@@ -51,12 +51,13 @@ def get_opening_positions(
         sql=OPENING_POSITIONS_QUERY,
         con=db_connection,
         params=(opening_date,),
+        coerce_float=False,
     )
 
     return df
 
 
-def get_trades_option(
+def get_option_trades(
     start_date: str,
     end_date: str,
     db_connection,
@@ -66,6 +67,7 @@ def get_trades_option(
         sql=TRADES_OPTION_QUERY,
         con=db_connection,
         params=(start_date, end_date),
+        coerce_float=False,
     )
 
 

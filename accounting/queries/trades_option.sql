@@ -1,186 +1,146 @@
-DECLARE @StartDate DATE;
-DECLARE @EndDate DATE;
-
-SELECT @StartDate = Miladi
-FROM nooredenadb.extra.dim_date
-WHERE Jalali_1 = ?;
-
-SELECT @EndDate = Miladi
-FROM nooredenadb.extra.dim_date
-WHERE Jalali_1 = ?;
-
-IF @StartDate IS NULL OR @EndDate IS NULL
-    THROW 50001, 'Invalid date provided.', 1;
-
-IF @StartDate > @EndDate
-    THROW 50002, 'Invalid date range.', 1;
-
-WITH CombinedTrades AS (
-
-    -- Trades Tadbir Ledger
-	SELECT
-	    dd.Jalali_1 AS [date],
-	    CASE
-	        WHEN CHARINDEX(
-	            RIGHT(s.RawSymbol, 1) COLLATE Latin1_General_100_BIN2,
-	            N'0123456789۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'
-	        ) > 0
-	         AND LEN(s.RawSymbol) > 0
-	        THEN LEFT(s.RawSymbol, NULLIF(LEN(s.RawSymbol), 0) - 1)
-	        ELSE s.RawSymbol
-	    END AS [symbol],
-	    ttl.[MarketInstrumentTitle] AS [name],
-	    ttl.Volume [volume],
-	    REPLACE(LEFT(ttl.Description, CHARINDEX(' ', ttl.Description + ' ') - 1), 'ي', 'ی') AS [type],
-	    ttl.Description AS [description],
-	    ABS(ttl.Debitor) AS [debtor],
-	    ABS(ttl.Creditor) AS [creditor],
-	    ps.portfolio_name AS [portfolio],
-	    b.broker_name AS [broker],
-	    ttl.portfolio_id,
-	    ttl.broker_id,
-	    ttl.row_ AS SortRow
-	FROM nooredenadb.brokers.trades_tadbir_ledger AS ttl
-	LEFT JOIN nooredenadb.brokers.portfolio_specifics AS ps
-	    ON ttl.portfolio_id = ps.portfolio_id
-	LEFT JOIN nooredenadb.brokers.brokers AS b
-	    ON ttl.broker_id = b.broker_id
-	LEFT JOIN nooredenadb.extra.dim_date AS dd
-	    ON SUBSTRING(ttl.TransactionDate, 1, 10) = dd.Miladi
-	CROSS APPLY (VALUES (REVERSE(ttl.Description))) AS r(ReversedDescription)
-	CROSS APPLY (VALUES (CHARINDEX(N')', r.ReversedDescription))) AS p(ClosePos)
-	CROSS APPLY (
-	    VALUES (CHARINDEX(N'(', r.ReversedDescription, p.ClosePos + 1))
-	) AS q(OpenPos)
-	CROSS APPLY (
-	    VALUES (
-	        CASE WHEN p.ClosePos > 0 AND q.OpenPos > p.ClosePos
-	             THEN LTRIM(RTRIM(REVERSE(SUBSTRING(
-	                 r.ReversedDescription,
-	                 p.ClosePos + 1,
-	                 CASE WHEN q.OpenPos > p.ClosePos
-	                      THEN q.OpenPos - p.ClosePos - 1 ELSE 0 END
-	             ))))
-	        END
-	    )
-	) AS s(RawSymbol)
-	WHERE TRY_CONVERT(DATE, ttl.TransactionDate) BETWEEN @StartDate AND @EndDate
-
-    UNION ALL
-
-    -- Trades Rayan
-	SELECT
-	    dd.Jalali_1 AS [date],
-	    CASE
-	        WHEN tr.bourseAccount LIKE N'ذ%'
-	         AND NOT EXISTS (
-	             SELECT 1
-	             FROM nooredenadb.tsetmc.symbols AS s
-	             WHERE s.symbol = tr.bourseAccount
-	         )
-	        THEN SUBSTRING(tr.bourseAccount, 2, 2147483647)
-	        ELSE tr.bourseAccount
-	    END AS [symbol],
-	    CASE
-	        WHEN p2.pos > 0
-	         AND p3.pos > 0
-	         AND LEN(c.txt) - p3.pos >= p2.pos
-	        THEN LTRIM(RTRIM(SUBSTRING(
-	            c.txt,
-	            p2.pos + 1,
-	            LEN(c.txt) - p3.pos - p2.pos
-	        )))
-	    END AS [name],
-	    tr.qty AS [volume],
-	    REPLACE(tr.csTypeName, 'ي', 'ی') AS [type],
-	    tr.comments AS [description],
-		ABS(tr.debtor) AS [debtor],
-	    ABS(tr.creditor) AS [creditor],
-	    ps.portfolio_name AS [portfolio],
-	    b.broker_name AS [broker],
-	    tr.portfolio_id,
-	    tr.broker_id,
-	    tr.row_ AS SortRow
-	FROM nooredenadb.brokers.trades_rayan AS tr
-	LEFT JOIN nooredenadb.brokers.portfolio_specifics AS ps
-	    ON tr.portfolio_id = ps.portfolio_id
-	LEFT JOIN nooredenadb.brokers.brokers AS b
-	    ON tr.broker_id = b.broker_id
-	LEFT JOIN nooredenadb.extra.dim_date AS dd
-	    ON tr.transactionDate = dd.Jalali_1
-	CROSS APPLY (VALUES (LTRIM(RTRIM(tr.comments)))) AS c(txt)
-	CROSS APPLY (VALUES (CHARINDEX(' ', c.txt))) AS p1(pos)
-	CROSS APPLY (VALUES (
-	    CASE
-	        WHEN p1.pos > 0 THEN CHARINDEX(' ', c.txt, p1.pos + 1)
-	        ELSE 0
-	    END
-	)) AS p2(pos)
-	CROSS APPLY (VALUES (CHARINDEX('-', REVERSE(c.txt)))) AS p3(pos)
-	WHERE dd.Miladi BETWEEN @StartDate AND @EndDate
+WITH RankedSymbols AS (
+    SELECT
+        symbol,
+        flow,
+        ROW_NUMBER() OVER (
+            PARTITION BY symbol
+            ORDER BY
+                active DESC,
+                final_last_date DESC,
+                date_ DESC,
+                total_share DESC,
+                symbol_id DESC
+        ) AS rn
+    FROM nooredenadb.tsetmc.symbols
 ),
-AggregatedTrades AS (
+
+ContractSizes AS (
     SELECT
         [date],
-        [symbol],
-        [name],
-        SUM(CAST([volume] AS BIGINT)) AS [volume],
-       	[type],
-		SUM(CAST([debtor] AS BIGINT)) AS [debtor],
-		SUM(CAST([creditor] AS BIGINT)) AS [creditor],
-        [portfolio],
-        [broker],
-        portfolio_id,
-		broker_id
-    FROM CombinedTrades
+        symbol,
+        CASE
+            WHEN COUNT(DISTINCT contract_size) = 1
+                AND COUNT(contract_size) = COUNT(*)
+                AND MIN(contract_size) > 0
+            THEN MAX(contract_size)
+            ELSE NULL
+        END AS contract_size
+    FROM nooredenadb.accounting.option_contract_size_historical
     GROUP BY
         [date],
-        [symbol],
-        [name],
-        [type],
-        [portfolio],
-        [broker],
-        [portfolio_id],
-		[broker_id]
-)
-SELECT
-    a.[broker],
-	CONCAT(
-	    a.[type], N' ',
-	    FORMAT(a.[volume], 'N0', 'en-US'), N' ',
-	    a.[name], N' با قیمت متوسط ',
-	    COALESCE(
-	        FORMAT(p.AvgPrice, 'N0', 'en-US') + N' ریال',
-	        N'نامشخص'
-	    )
-	) AS [description],
-    CASE a.[type]
-        WHEN N'خرید' THEN 'BUY'
-        WHEN N'فروش' THEN 'SELL'
-    END AS [type],
-	a.[date],
-    a.[volume],
-	a.[debtor],
-    a.[creditor],
-    a.[portfolio],
-    REPLACE(REPLACE(a.[symbol], 'ی', 'ي'), 'ک', 'ك') AS [symbol],
-    a.portfolio_id,
-	a.broker_id
+        symbol
+),
 
-FROM AggregatedTrades AS a
-CROSS APPLY (VALUES (
-    CONVERT(decimal(38, 0), ROUND(
-        (
-            CONVERT(decimal(28, 6), COALESCE(a.[debtor], 0))
-            + CONVERT(decimal(28, 6), COALESCE(a.[creditor], 0))
-        ) / NULLIF(a.[volume], 0),
-        0
-    ))
-)) AS p(AvgPrice)
-WHERE
-	a.[type] IN (N'فروش' , N'خرید') AND
-	LEFT(a.[symbol], 1) NOT (N'ض', N'ط')
+AggTrades AS (
+    SELECT
+        t.[date],
+        t.portfolio_id,
+        t.broker_id,
+        t.symbol,
+
+        CASE
+            WHEN LEFT(t.symbol, 1) = N'ض' THEN 1
+            WHEN LEFT(t.symbol, 1) = N'ط' THEN 2
+        END AS option_type_id,
+
+        CASE t.[type]
+            WHEN 1 THEN 'BUY'
+            WHEN 2 THEN 'SELL'
+        END AS [type],
+
+        SUM(CAST(t.volume AS BIGINT)) AS underlying_volume,
+
+        SUM(
+            CASE
+                WHEN t.[type] = 1
+                THEN CAST(t.[value] AS BIGINT)
+                ELSE 0
+            END
+        ) AS debtor,
+
+        SUM(
+            CASE
+                WHEN t.[type] = 2
+                THEN CAST(t.[value] AS BIGINT)
+                ELSE 0
+            END
+        ) AS creditor
+
+    FROM nooredenadb.brokers.trades AS t
+
+    WHERE t.[date] BETWEEN ? AND ?
+        AND LEFT(t.symbol, 1) IN (N'ض', N'ط')
+        AND t.symbol <> N'طلا'
+        AND t.[type] IN (1, 2)
+
+    GROUP BY
+        t.[date],
+        t.portfolio_id,
+        t.broker_id,
+        t.symbol,
+        t.[type]
+)
+
+SELECT
+    agt.[date],
+    agt.portfolio_id,
+    p.name AS portfolio,
+
+    agt.broker_id,
+    b.broker_name AS broker,
+
+    s.flow AS market_id,
+
+    CAST(7 AS SMALLINT) AS asset_type_id,
+    'OPTION' AS asset_type,
+
+    agt.symbol,
+    obs.base_symbol,
+
+    agt.[type],
+    agt.option_type_id,
+    ot.name AS option_type,
+
+    ocsh.contract_size,
+
+    agt.underlying_volume,
+
+    CASE
+        WHEN agt.underlying_volume
+            % NULLIF(ocsh.contract_size, 0) = 0
+        THEN agt.underlying_volume
+            / NULLIF(ocsh.contract_size, 0)
+        ELSE NULL
+    END AS volume,
+
+    agt.debtor,
+    agt.creditor
+
+FROM AggTrades AS agt
+
+LEFT JOIN nooredenadb.accounting.portfolios AS p
+    ON p.id = agt.portfolio_id
+
+LEFT JOIN nooredenadb.brokers.brokers AS b
+    ON b.broker_id = agt.broker_id
+
+LEFT JOIN nooredenadb.accounting.option_base_symbol AS obs
+    ON obs.symbol = agt.symbol
+
+LEFT JOIN RankedSymbols AS s
+    ON s.symbol = obs.base_symbol
+    AND s.rn = 1
+
+LEFT JOIN nooredenadb.accounting.option_type AS ot
+    ON ot.id = agt.option_type_id
+
+LEFT JOIN ContractSizes AS ocsh
+    ON ocsh.[date] = agt.[date]
+    AND ocsh.symbol = agt.symbol
+
 ORDER BY
-    a.[date],
-    a.[portfolio],
-    a.[broker];
+    agt.[date],
+    agt.portfolio_id,
+    agt.symbol,
+    agt.broker_id,
+    agt.[type];

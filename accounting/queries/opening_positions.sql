@@ -14,7 +14,7 @@ SELECT
     ph.contract_size,
     ph.corporate_action_id
 
-FROM nooredenadb.accounting.portfolio_history_v2 AS ph
+FROM nooredenadb.accounting.portfolio_history AS ph
 
 INNER JOIN nooredenadb.accounting.portfolios AS p
     ON p.id = ph.portfolio_id
@@ -26,5 +26,4 @@ INNER JOIN nooredenadb.accounting.asset_types AS at
     ON at.id = ph.asset_type_id
 
 WHERE ph.[date] = ?
-    AND ph.volume > 0
-    AND ph.asset_type_id != 7;
+    AND ph.volume > 0;
