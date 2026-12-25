@@ -38,6 +38,7 @@ def get_trades(
         sql=TRADES_QUERY,
         con=db_connection,
         params=(start_date, end_date),
+        coerce_float=False,
     )
 
 

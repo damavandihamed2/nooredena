@@ -1,47 +1,26 @@
 SELECT
-    t.date,
-    t.portfolio_id,
-    p.name,
-    t.broker_id,
-    b.broker_name,
-    t.symbol,
-    t.type,
-    sum(t.volume) volume,
-    sum(
-    	CASE
-    		WHEN t.type = 1 THEN t.value
-    		ELSE 0
-    	END
-	) debtor,
-	sum(
-    	CASE
-    		WHEN t.type = 2 THEN t.value
-    		ELSE 0
-    	END
-    ) creditor
-FROM nooredenadb.brokers.trades t
-LEFT JOIN
-nooredenadb.accounting.portfolios p
-on p.id = t.portfolio_id
-LEFT JOIN
-nooredenadb.brokers.brokers b
-on b.broker_id = t.broker_id
-LEFT JOIN
-nooredenadb.tsetmc.symbols s
-on s.symbol = t.symbol
-where
-    t.date >= '1404/11/01' and
-    t.date <= '1405/08/30' and
-    LEFT(t.symbol, 1) NOT IN (N'ض', N'ط')
-group by
-    t.date,
-    t.portfolio_id,
-    p.name,
-    t.broker_id,
-    b.broker_name,
-    t.symbol,
-    t.type
-ORDER BY
     t.[date],
-    t.[portfolio_id],
-    t.[broker_id];
+    t.portfolio_id,
+    p.name AS portfolio,
+    t.broker_id,
+    b.broker_name AS broker,
+    t.symbol,
+    CASE t.[type]
+        WHEN 1 THEN 'BUY'
+        WHEN 2 THEN 'SELL'
+    END AS [type],
+    SUM(CAST(t.volume AS BIGINT)) AS volume,
+    SUM(CASE WHEN t.[type] = 1 THEN CAST(t.[value] AS BIGINT) ELSE 0 END) AS debtor,
+    SUM(CASE WHEN t.[type] = 2 THEN CAST(t.[value] AS BIGINT) ELSE 0 END) AS creditor
+FROM nooredenadb.brokers.trades AS t
+LEFT JOIN nooredenadb.accounting.portfolios AS p
+    ON p.id = t.portfolio_id
+LEFT JOIN nooredenadb.brokers.brokers AS b
+    ON b.broker_id = t.broker_id
+WHERE t.[date] BETWEEN ? AND ?
+    AND LEFT(t.symbol, 1) NOT IN (N'ض', N'ط')
+GROUP BY
+    t.[date], t.portfolio_id, p.name, t.broker_id,
+    b.broker_name, t.symbol, t.[type]
+ORDER BY
+    t.[date], t.portfolio_id, t.broker_id, t.symbol, t.[type];

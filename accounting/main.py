@@ -164,5 +164,22 @@ closing_df = engine.get_closing_positions(
     end_date=end_date,
 )
 
+
+assert cardex_df["description"].notna().all()
+
+assert (
+    cardex_df["description"]
+    .str.strip()
+    .ne("")
+    .all()
+)
+
+
+
+
+
+
+
+
 cardex_df.to_excel("cardex_1405-08-30.xlsx", index=False)
 closing_df.to_excel("portfolio_1405-08-30.xlsx", index=False)

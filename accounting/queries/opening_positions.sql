@@ -26,4 +26,5 @@ INNER JOIN nooredenadb.accounting.asset_types AS at
     ON at.id = ph.asset_type_id
 
 WHERE ph.[date] = ?
-    AND ph.volume > 0;
+    AND ph.volume > 0
+    AND ph.asset_type_id != 7;

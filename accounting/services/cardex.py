@@ -183,6 +183,35 @@ class CardexEngine:
                 "Short positions are not supported yet"
             )
 
+        # The source provides net cash amounts, not gross execution prices.
+        # Preserve physical exercise descriptions supplied by the normalizer.
+        if event_type in (EventType.BUY, EventType.SELL):
+            is_buy = event_type == EventType.BUY
+            amount = int(row["debtor"] if is_buy else row["creditor"])
+            if amount < 0:
+                raise ValueError(f"Negative trade amount: {row}")
+
+            action = "خرید" if is_buy else "فروش"
+            unit = {
+                "STOCK": "سهم",
+                "RIGHTS": "حق تقدم",
+                "FUND": "واحد",
+                "DEPOSIT_CERTIFICATE": "گواهی",
+            }.get(row["asset_type"], "واحد")
+
+            # Round the displayed net unit amount to two decimals using
+            # integer arithmetic; never use the display value for accounting.
+            cents = (amount * 200 + volume) // (2 * volume)
+            whole, fraction = divmod(cents, 100)
+            unit_price = f"{whole:,}.{fraction:02d}".rstrip("0").rstrip(".") if fraction else f"{whole:,}"
+            row = {
+                **row,
+                "description": (
+                    f"{action} {volume:,} {unit} {row['symbol']} "
+                    f"با میانگین مبلغ خالص {unit_price} ریال"
+                ),
+            }
+
         if event_type in BUY_TYPES:
 
             amount = int(row["debtor"])
