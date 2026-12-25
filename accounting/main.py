@@ -172,52 +172,104 @@ closing_df = engine.get_closing_positions(
 )
 
 
-assert cardex_df["description"].notna().all()
-
-assert (
-    cardex_df["description"]
-    .str.strip()
-    .ne("")
-    .all()
-)
 
 
 
 
-
-
-
-
-cardex_df.to_excel("cardex_1405-08-30.xlsx", index=False)
-closing_df.to_excel("portfolio_1405-08-30.xlsx", index=False)
-
-
-
-
-
-
-from utils.database import make_connection
-from accounting.repositories import get_opening_positions
-from accounting.services.cardex import CardexEngine
-
-db_conn = make_connection()
-
-try:
-    opening_df = get_opening_positions(
-        opening_date="1404/10/30",
-        db_connection=db_conn,
-    )
-finally:
-    db_conn.close()
+option_opening_df = opening_df.loc[
+    opening_df["asset_type"].eq("OPTION")
+].copy()
 
 engine = CardexEngine()
 
 engine.load_opening_positions(
-    opening_df=opening_df,
+    opening_df=option_opening_df,
 )
 
-cardex_df = engine.get_cardex()
-
-closing_df = engine.get_closing_positions(
-    end_date="1404/10/30",
+events = build_events(
+    trades_df=trades_df.iloc[:0].copy(),
+    corporate_actions_df=corporate_actions_df,
+    option_trades_df=option_trades_df,
+    opening_date=opening_date,
+    end_date=end_date,
 )
+
+adjustment_events = [
+    event
+    for event in events
+    if event.event_type == "OPTION_CONTRACT_ADJUSTMENT"
+]
+
+print(len(adjustment_events))
+
+
+process_events(
+    engine=engine,
+    events=events,
+)
+
+option_cardex_df = engine.get_cardex()
+
+option_closing_df = engine.get_closing_positions(
+    end_date=end_date,
+)
+
+adjustments_df = option_cardex_df.loc[
+    option_cardex_df["type"].eq(
+        "OPTION_CONTRACT_ADJUSTMENT"
+    )
+].copy()
+
+
+assert adjustments_df["volume_change"].eq(0).all()
+assert adjustments_df["cost_change"].eq(0).all()
+
+assert adjustments_df["realized_pnl"].eq(0).all()
+
+assert adjustments_df["debtor"].eq(0).all()
+assert adjustments_df["creditor"].eq(0).all()
+
+assert adjustments_df["underlying_volume_change"].eq(
+    adjustments_df["balance_volume"]
+    * (
+        adjustments_df["contract_size"]
+        - adjustments_df["previous_contract_size"]
+    )
+).all()
+
+
+adjustment_columns = [
+    "date",
+    "portfolio",
+    "symbol",
+    "base_symbol",
+    "side",
+    "balance_volume",
+    "previous_contract_size",
+    "contract_size",
+    "underlying_volume_change",
+    "total_cost",
+    "source_corporate_action_id",
+]
+
+print(
+    adjustments_df[adjustment_columns]
+    .to_string(index=False)
+)
+
+tt = adjustments_df[adjustment_columns]
+
+
+t = option_cardex_df.loc[
+    option_cardex_df["symbol"].eq("ضملت1209"),
+    [
+        "date",
+        "type",
+        "side",
+        "volume",
+        "balance_volume",
+        "contract_size",
+        "total_cost",
+        "realized_pnl",
+    ],
+]

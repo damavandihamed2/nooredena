@@ -13,6 +13,7 @@ class ProcessingEventType(StrEnum):
     SELL = "SELL"
     TRANSFER = "TRANSFER"
     OPTION_TRADES = "OPTION_TRADES"
+    OPTION_CONTRACT_ADJUSTMENT = "OPTION_CONTRACT_ADJUSTMENT"
 
     EXERCISE_BUY = "EXERCISE_BUY"
     EXERCISE_SELL = "EXERCISE_SELL"
@@ -24,6 +25,7 @@ class ProcessingEventType(StrEnum):
 
 EVENT_PRIORITY = {
     ProcessingEventType.CAPITAL_REGISTRATION: 10,
+    ProcessingEventType.OPTION_CONTRACT_ADJUSTMENT: 14,
     ProcessingEventType.OPTION_TRADES: 15,
     ProcessingEventType.BUY: 20,
     ProcessingEventType.EXERCISE_BUY: 30,
@@ -168,6 +170,8 @@ def build_events(
     # Corporate actions
     # ---------------------------------
 
+    adjustment_ids = set()
+    adjustment_dates = set()
     for row in corporate_actions_df.to_dict("records"):
 
         action_id = int(row["id"])
@@ -182,15 +186,37 @@ def build_events(
 
         has_bonus = int(row["reserve"]) > 0
 
-        if not has_rights and not has_bonus:
-            continue
-
         # Validate corporate action dates
 
         if pd.isna(allocation_date):
             raise ValueError(
                 f"Missing allocation date: {action_id}"
             )
+
+        # Adjust options on the action date, independently of equity holdings
+        # and of the source of the capital increase.
+        if opening_date < allocation_date <= end_date:
+            if action_id in adjustment_ids:
+                raise ValueError(f"Duplicate option adjustment action: {action_id}")
+            date_key = (allocation_date, row["symbol"])
+            if date_key in adjustment_dates:
+                raise ValueError(f"Ambiguous same-day capital increases: {date_key}")
+            adjustment_ids.add(action_id)
+            adjustment_dates.add(date_key)
+            add_event(
+                date=allocation_date,
+                event_type=ProcessingEventType.OPTION_CONTRACT_ADJUSTMENT,
+                payload={
+                    "action_id": action_id,
+                    "symbol": row["symbol"],
+                    "date": allocation_date,
+                    "previous_capital": row["previous_capital"],
+                    "new_capital": row["new_capital"],
+                },
+            )
+
+        if not has_rights and not has_bonus:
+            continue
 
         if has_rights and pd.notna(subscription_date):
 
@@ -336,6 +362,9 @@ def process_events(
                 engine.process_trade(
                     row=event.payload,
                 )
+
+            elif event.event_type == ProcessingEventType.OPTION_CONTRACT_ADJUSTMENT:
+                engine.process_option_contract_adjustment(**event.payload)
 
             elif event.event_type == ProcessingEventType.OPTION_TRADES:
                 process_option_trade_group(engine, event.payload["rows"])

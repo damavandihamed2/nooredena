@@ -25,6 +25,7 @@ class CardexEngine:
         self.subscribed_actions: set[int] = set()
         self.registered_actions: set[int] = set()
         self.processed_transfers: set[int] = set()
+        self.adjusted_option_actions: set[int] = set()
 
 
     @staticmethod
@@ -180,6 +181,10 @@ class CardexEngine:
     def process_option_trade(self, row: dict) -> None:
         from accounting.services.option_trades import process_option_trade
         process_option_trade(self, row)
+
+    def process_option_contract_adjustment(self, **payload) -> None:
+        from accounting.services.option_adjustments import process_option_contract_adjustment
+        process_option_contract_adjustment(self, **payload)
 
     def process_trade(self, row: dict) -> None:
 
@@ -421,6 +426,8 @@ class CardexEngine:
             "source_corporate_action_id",
             "source_transfer_id",
             "underlying_volume",
+            "previous_contract_size",
+            "underlying_volume_change",
             "option_type_id",
             "broker_id",
         }
