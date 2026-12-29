@@ -428,6 +428,7 @@ class CardexEngine:
             "underlying_volume",
             "previous_contract_size",
             "underlying_volume_change",
+            "settlement_value",
             "option_type_id",
             "broker_id",
         }

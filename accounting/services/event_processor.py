@@ -4,6 +4,13 @@ from enum import StrEnum
 import pandas as pd
 
 from accounting.services.cardex import CardexEngine
+from accounting.services.option_settlements import (
+    prepare_option_expirations,
+    prepare_option_settlements,
+    process_option_expiration,
+    process_option_settlement,
+    symbol_key,
+)
 from accounting.services.option_trades import prepare_option_trades, process_option_trade_group
 
 
@@ -13,6 +20,8 @@ class ProcessingEventType(StrEnum):
     SELL = "SELL"
     TRANSFER = "TRANSFER"
     OPTION_TRADES = "OPTION_TRADES"
+    OPTION_SETTLEMENT = "OPTION_SETTLEMENT"
+    OPTION_EXPIRATION = "OPTION_EXPIRATION"
     OPTION_CONTRACT_ADJUSTMENT = "OPTION_CONTRACT_ADJUSTMENT"
 
     EXERCISE_BUY = "EXERCISE_BUY"
@@ -34,6 +43,8 @@ EVENT_PRIORITY = {
     ProcessingEventType.EXERCISE_SELL: 50,
     ProcessingEventType.CAPITAL_ALLOCATION: 60,
     ProcessingEventType.RIGHTS_SUBSCRIPTION: 70,
+    ProcessingEventType.OPTION_SETTLEMENT: 75,
+    ProcessingEventType.OPTION_EXPIRATION: 90,
 }
 
 
@@ -55,6 +66,9 @@ def build_events(
     end_date: str,
     transfers_df: pd.DataFrame | None = None,
     option_trades_df: pd.DataFrame | None = None,
+    option_settlements_df: pd.DataFrame | None = None,
+    option_expirations_df: pd.DataFrame | None = None,
+    instruments_df: pd.DataFrame | None = None,
 ) -> list[ProcessingEvent]:
     required_trade_columns = {
         "date",
@@ -144,6 +158,41 @@ def build_events(
                 raise ValueError("Conflicting same-day option metadata")
             add_event(date=date, event_type=ProcessingEventType.OPTION_TRADES,
                       payload={"rows": group.to_dict("records")})
+
+    settlements = []
+    if option_settlements_df is not None:
+        if trades_df["type"].isin(["EXERCISE_BUY", "EXERCISE_SELL"]).any():
+            raise ValueError("Pass physical exercises through option_settlements_df only")
+        settlements = prepare_option_settlements(option_settlements_df, instruments_df)
+        for row, underlying in settlements:
+            priority = None
+            if underlying is not None:
+                priority = EVENT_PRIORITY[ProcessingEventType(underlying["type"])]
+            add_event(
+                date=row["date"],
+                event_type=ProcessingEventType.OPTION_SETTLEMENT,
+                payload={"row": row, "underlying": underlying},
+                priority=priority,
+            )
+
+    if option_expirations_df is not None:
+        expirations = prepare_option_expirations(option_expirations_df)
+        for event in events:
+            if event.event_type == ProcessingEventType.OPTION_TRADES:
+                contract = symbol_key(event.payload["rows"][0]["symbol"])
+            elif event.event_type == ProcessingEventType.OPTION_SETTLEMENT:
+                contract = event.payload["row"]["option_symbol_key"]
+            else:
+                continue
+            if contract not in expirations:
+                raise ValueError(f"Missing expiration date: {contract}")
+            if event.date > expirations[contract]:
+                raise ValueError(f"Option event after expiration: {contract} on {event.date}")
+        for symbol, date in expirations.items():
+            add_event(
+                date=date, event_type=ProcessingEventType.OPTION_EXPIRATION,
+                payload={"date": date, "symbol": symbol},
+            )
 
     # Transfers: one processing event, two ledger entries.
     if transfers_df is not None:
@@ -368,6 +417,12 @@ def process_events(
 
             elif event.event_type == ProcessingEventType.OPTION_TRADES:
                 process_option_trade_group(engine, event.payload["rows"])
+
+            elif event.event_type == ProcessingEventType.OPTION_SETTLEMENT:
+                process_option_settlement(engine, **event.payload)
+
+            elif event.event_type == ProcessingEventType.OPTION_EXPIRATION:
+                process_option_expiration(engine, **event.payload)
 
             elif event.event_type == ProcessingEventType.TRANSFER:
 
