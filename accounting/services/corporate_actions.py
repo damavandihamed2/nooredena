@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 
 SUBSCRIPTION_PRICE = 1_000
+CAPITAL_RATIO_SCALE = 100_000_000  # 8 decimal places
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +18,19 @@ class CapitalAllocation:
     rights_cost: int
 
     rights_cost_clamped: bool
+
+
+def _calculate_entitlement_volume(
+    volume: int,
+    capital_component: int,
+    previous_capital: int,
+) -> int:
+    """Floor the capital increase ratio to 8 decimals, then floor the volume."""
+    scaled_ratio = (
+        capital_component * CAPITAL_RATIO_SCALE
+    ) // previous_capital
+
+    return (volume * scaled_ratio) // CAPITAL_RATIO_SCALE
 
 
 def calculate_capital_allocation(
@@ -46,13 +60,17 @@ def calculate_capital_allocation(
     if reserve < 0 or contribution < 0:
         raise ValueError("Invalid capital increase")
 
-    bonus_volume = (
-        volume * reserve
-    ) // previous_capital
+    bonus_volume = _calculate_entitlement_volume(
+        volume=volume,
+        capital_component=reserve,
+        previous_capital=previous_capital,
+    )
 
-    rights_volume = (
-        volume * contribution
-    ) // previous_capital
+    rights_volume = _calculate_entitlement_volume(
+        volume=volume,
+        capital_component=contribution,
+        previous_capital=previous_capital,
+    )
 
     subscription_amount = (
         rights_volume * SUBSCRIPTION_PRICE

@@ -166,4 +166,31 @@ def run() -> tuple[DataFrame, DataFrame]:
     return cardex_df, closing_df
 
 if __name__ == "__main__":
+
     cardex_df, closing_df = run()
+    cardex_df.to_excel("c:/users/h.damavandi/desktop/cardex_df.xlsx")
+    closing_df.to_excel("c:/users/h.damavandi/desktop/closing_df.xlsx")
+
+    import pandas as pd
+
+    ddn = pd.read_excel("c:/users/h.damavandi/desktop/ddn14050830.xlsx")
+    ddn = ddn.groupby(["portfolio_id", "symbol"], as_index=False).sum()
+
+    ddn["symbol"] = ddn["symbol"].str.replace(
+        r"^گژ", "", regex=True).str.replace(
+        r"^ذژ", "", regex=True).str.replace(
+        r"^ذ", "", regex=True).str.replace(
+        r"^سژ", "", regex=True)
+
+    ddn.sort_values(by=["symbol"], inplace=True, ignore_index=True)
+
+    ddn["symbol"] = ddn["symbol"].replace({"ک": "ك", "ی": "ي"}, regex=True, inplace=False)
+
+    ddn.rename(
+        columns={"volume": "volume_ddn"},
+        inplace=True,
+    )
+
+    df = closing_df.merge(ddn, on=["portfolio_id", "symbol"], how="outer")
+    df.to_excel("c:/users/h.damavandi/desktop/df.xlsx", index=False)
+
