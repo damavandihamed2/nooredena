@@ -51,7 +51,7 @@ for i in tqdm(range(len(rahavard_symbols))):
 crsr = db_conn.cursor()
 crsr.execute("Truncate TABLE [nooredenadb].[rahavard].[dps_funds]")
 crsr.close()
-insert_to_database(dataframe=dps_fund_df, database_table="[nooredenadb].[rahavard].[dps_funds]")
+insert_to_database(dataframe=dps_fund_df, database_table="[nooredenadb].[rahavard].[dps_funds]", db_connection=db_conn)
 
 ########################################################################################################################
 
@@ -59,7 +59,7 @@ dps_df = dps_df[~((dps_df["asset_id"] == "604") & (dps_df["announcement_date"] =
 crsr = db_conn.cursor()
 crsr.execute("Truncate TABLE [nooredenadb].[rahavard].[dps]")
 crsr.close()
-insert_to_database(dataframe=dps_df, database_table="[nooredenadb].[rahavard].[dps]")
+insert_to_database(dataframe=dps_df, database_table="[nooredenadb].[rahavard].[dps]", db_connection=db_conn)
 
 ########################################################################################################################
 
@@ -73,11 +73,11 @@ capital_changes_df.drop(columns=["capital_change", "capital_change_percent", "is
 crsr = db_conn.cursor()
 crsr.execute("Truncate TABLE [nooredenadb].[rahavard].[capital_changes]")
 crsr.close()
-insert_to_database(dataframe=capital_changes_df, database_table="[nooredenadb].[rahavard].[capital_changes]")
+insert_to_database(dataframe=capital_changes_df, database_table="[nooredenadb].[rahavard].[capital_changes]", db_connection=db_conn)
 
 ########################################################################################################################
 
-"""
+query_update_corporate_actions = """
 INSERT INTO accounting.corporate_actions (
     asset_id,
     [date]
@@ -97,3 +97,8 @@ WHERE cc.asset_id IS NOT NULL
             )
     );
 """
+crsr = db_conn.cursor()
+crsr.execute(query_update_corporate_actions)
+crsr.close()
+
+db_conn.close()
