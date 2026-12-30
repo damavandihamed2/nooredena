@@ -122,6 +122,19 @@ def run() -> tuple[DataFrame, DataFrame]:
         }
     )
 
+    #######################################################
+
+    missing_base_symbols = settlements_df.loc[
+        settlements_df["base_symbol"].isna()
+    ].copy()
+
+    print(missing_base_symbols.to_string(index=False))
+
+    missing_base_symbols["symbol"].unique()
+
+    #######################################################
+
+
     # Build chronological events.
 
     events = build_events(
