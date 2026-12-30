@@ -33,7 +33,7 @@ from accounting.services.event_processor import (
 def run() -> tuple[DataFrame, DataFrame]:
     opening_date = "1404/10/30"
     start_date = "1404/11/01"
-    end_date = "1405/05/10"
+    end_date = "1405/08/30"
 
 
     # Load source data.
@@ -146,10 +146,15 @@ def run() -> tuple[DataFrame, DataFrame]:
 
     # Process events.
 
-    process_events(
-        engine=engine,
-        events=events,
-    )
+    try:
+        process_events(
+            engine=engine,
+            events=events,
+        )
+    except RuntimeError as exc:
+        print("Original error:", repr(exc.__cause__))
+        raise
+
 
     # Generate outputs.
 
