@@ -23,6 +23,7 @@ class ProcessingEventType(StrEnum):
     OPTION_SETTLEMENT = "OPTION_SETTLEMENT"
     OPTION_EXPIRATION = "OPTION_EXPIRATION"
     OPTION_CONTRACT_ADJUSTMENT = "OPTION_CONTRACT_ADJUSTMENT"
+    OPTION_CASH_SETTLEMENT = "OPTION_CASH_SETTLEMENT"
 
     EXERCISE_BUY = "EXERCISE_BUY"
     EXERCISE_SELL = "EXERCISE_SELL"
@@ -45,6 +46,7 @@ EVENT_PRIORITY = {
     ProcessingEventType.RIGHTS_SUBSCRIPTION: 70,
     ProcessingEventType.OPTION_SETTLEMENT: 75,
     ProcessingEventType.OPTION_EXPIRATION: 90,
+    ProcessingEventType.OPTION_CASH_SETTLEMENT: 13,
 }
 
 
@@ -165,12 +167,17 @@ def build_events(
             raise ValueError("Pass physical exercises through option_settlements_df only")
         settlements = prepare_option_settlements(option_settlements_df, instruments_df)
         for row, underlying in settlements:
+            event_type = ProcessingEventType.OPTION_SETTLEMENT
             priority = None
-            if underlying is not None:
-                priority = EVENT_PRIORITY[ProcessingEventType(underlying["type"])]
+            if int(row["exercise_type"]) == 1:
+                event_type = ProcessingEventType.OPTION_CASH_SETTLEMENT
+            elif underlying is not None:
+                priority = EVENT_PRIORITY[
+                    ProcessingEventType(underlying["type"])
+                ]
             add_event(
                 date=row["date"],
-                event_type=ProcessingEventType.OPTION_SETTLEMENT,
+                event_type=event_type,
                 payload={"row": row, "underlying": underlying},
                 priority=priority,
             )
@@ -180,7 +187,10 @@ def build_events(
         for event in events:
             if event.event_type == ProcessingEventType.OPTION_TRADES:
                 contract = symbol_key(event.payload["rows"][0]["symbol"])
-            elif event.event_type == ProcessingEventType.OPTION_SETTLEMENT:
+            elif event.event_type in {
+                    ProcessingEventType.OPTION_SETTLEMENT,
+                    ProcessingEventType.OPTION_CASH_SETTLEMENT,
+                }:
                 contract = event.payload["row"]["option_symbol_key"]
             else:
                 continue
@@ -418,7 +428,10 @@ def process_events(
             elif event.event_type == ProcessingEventType.OPTION_TRADES:
                 process_option_trade_group(engine, event.payload["rows"])
 
-            elif event.event_type == ProcessingEventType.OPTION_SETTLEMENT:
+            elif event.event_type in {
+                ProcessingEventType.OPTION_SETTLEMENT,
+                ProcessingEventType.OPTION_CASH_SETTLEMENT,
+            }:
                 process_option_settlement(engine, **event.payload)
 
             elif event.event_type == ProcessingEventType.OPTION_EXPIRATION:
