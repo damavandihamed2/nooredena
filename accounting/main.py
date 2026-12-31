@@ -122,19 +122,6 @@ def run() -> tuple[DataFrame, DataFrame]:
         }
     )
 
-    #######################################################
-
-    missing_base_symbols = settlements_df.loc[
-        settlements_df["base_symbol"].isna()
-    ].copy()
-
-    print(missing_base_symbols.to_string(index=False))
-
-    missing_base_symbols["symbol"].unique()
-
-    #######################################################
-
-
     # Build chronological events.
 
     events = build_events(
@@ -181,29 +168,24 @@ def run() -> tuple[DataFrame, DataFrame]:
 if __name__ == "__main__":
 
     cardex_df, closing_df = run()
-    cardex_df.to_excel("c:/users/h.damavandi/desktop/cardex_df.xlsx")
-    closing_df.to_excel("c:/users/h.damavandi/desktop/closing_df.xlsx")
+    cardex_df.to_excel("accounting/cardex_df.xlsx")
+    closing_df.to_excel("accounting/closing_df.xlsx")
 
     import pandas as pd
 
-    ddn = pd.read_excel("c:/users/h.damavandi/desktop/ddn14050830.xlsx")
+    ddn = pd.read_excel("accounting/ddn.xlsx")
     ddn = ddn.groupby(["portfolio_id", "symbol"], as_index=False).sum()
 
     ddn["symbol"] = ddn["symbol"].str.replace(
         r"^گژ", "", regex=True).str.replace(
         r"^ذژ", "", regex=True).str.replace(
         r"^ذ", "", regex=True).str.replace(
-        r"^سژ", "", regex=True)
+        r"^سژ", "", regex=True).replace(
+        {"ک": "ك", "ی": "ي"}, regex=True, inplace=False
+    )
 
     ddn.sort_values(by=["symbol"], inplace=True, ignore_index=True)
 
-    ddn["symbol"] = ddn["symbol"].replace({"ک": "ك", "ی": "ي"}, regex=True, inplace=False)
-
-    ddn.rename(
-        columns={"volume": "volume_ddn"},
-        inplace=True,
-    )
-
     df = closing_df.merge(ddn, on=["portfolio_id", "symbol"], how="outer")
-    df.to_excel("c:/users/h.damavandi/desktop/df.xlsx", index=False)
+    df.to_excel("accounting/df.xlsx", index=False)
 
