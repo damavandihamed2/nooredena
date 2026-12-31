@@ -23,7 +23,7 @@ symbols_strat_with_z = pd.read_sql(
 
 start_date_tadbir = jdatetime.datetime.strptime(start_date, "%Y/%m/%d").togregorian().strftime("%Y-%m-%d")
 trades_tadbir = pd.read_sql(f"SELECT * FROM [nooredenadb].[brokers].[trades_tadbir] "
-                            f"WHERE TradeDate>='{start_date_tadbir}';", db_conn)
+                            f"WHERE TradeDate>='{start_date_tadbir}' AND TradeNumber NOT LIKE N'zz%';", db_conn)
 if not trades_tadbir.empty:
     trades_tadbir["TradeSideTitle"].replace({"خرید": 1, "فروش": 2}, inplace=True)
     trades_tadbir["SymbolBoard"] = [
